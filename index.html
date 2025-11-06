@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisi Mercato Immobiliare Turistico - Ancona (Stazione)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- 
+    Chosen Palette: Warm Neutrals (bg-gray-50, bg-white) con accenti Blu (blue-600) e Grigio scuro (gray-800) per un look professionale e calmo.
+    Application Structure Plan: L'applicazione è una SPA (Single Page Application) a 4 schede (Dashboard, Analisi Offerta, Profilo Domanda, Strategia) invece di un report lineare. L'approccio "dashboard-first" (con KPI e stagionalità) offre all'investitore una panoramica immediata. Le schede successive permettono un "drill-down" sull'offerta dei competitor, sul profilo della domanda e sul piano strategico finale. Questa struttura è più usabile e interattiva rispetto allo scorrimento di un lungo report. La navigazione è gestita da JS (click su pulsanti) che mostra/nasconde le sezioni di contenuto.
+    Visualization & Content Choices:
+    - Report Info: Stagionalità -> Goal: Mostrare picchi/cali -> Viz: Grafico a Linea (Occupazione) -> Interaction: Tooltip al hover -> Justification: Metodo più chiaro per trend temporale -> Library: Chart.js
+    - Report Info: Flussi Turistici -> Goal: Dimensioni del mercato -> Viz: Grafico a Barre (Arrivi vs Presenze) -> Interaction: Tooltip al hover -> Justification: Confronto semplice -> Library: Chart.js
+    - Report Info: Mix Offerta -> Goal: Tipi di competitor -> Viz: Grafico Donut -> Interaction: Tooltip al hover -> Justification: Chiara visualizzazione "part-to-whole" -> Library: Chart.js
+    - Report Info: Performance per Tipologia (Prezzo/Occupazione) -> Goal: Confrontare tipologie di immobili -> Viz: Card Interattive (HTML/JS) -> Interaction: Click su pulsanti (Bilocale, Trilocale) per aggiornare i dati -> Justification: Più coinvolgente di una tabella statica, focalizza sulla scelta chiave dell'investitore -> Library: Vanilla JS
+    - Report Info: Motivazioni Viaggio -> Goal: Driver della domanda -> Viz: Grafico Radar -> Interaction: Tooltip al hover -> Justification: Ottimo per confrontare multi-variabili -> Library: Chart.js
+    - Report Info: Canali Prenotazione -> Goal: Fonti di acquisizione -> Viz: Grafico a Torta -> Interaction: Tooltip al hover -> Justification: Semplice "part-to-whole" -> Library: Chart.js
+    - Report Info: Strategia/Piano Azione -> Goal: Fornire consigli attuabili -> Viz: Card e Liste (HTML) -> Interaction: Statico -> Justification: Comunicazione chiara e diretta -> Library: HTML/Tailwind
+    - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f9fafb; 
+        }
+        .nav-button {
+            @apply w-full md:w-auto text-gray-700 py-2 px-4 rounded-lg transition-all duration-300 ease-in-out font-medium;
+        }
+        .nav-button.active {
+            @apply bg-blue-600 text-white shadow-lg;
+        }
+        .nav-button:not(.active):hover {
+            @apply bg-gray-200;
+        }
+        .kpi-card {
+            @apply bg-white p-6 rounded-xl shadow-md transition-all duration-300 hover:shadow-lg;
+        }
+        .kpi-title {
+            @apply text-sm font-medium text-gray-500 uppercase tracking-wider;
+        }
+        .kpi-value {
+            @apply text-3xl font-bold text-gray-900 mt-2;
+        }
+        .chart-container {
+            @apply relative w-full h-80 md:h-96 max-w-2xl mx-auto p-4 bg-white rounded-xl shadow-md;
+        }
+        .section-title {
+            @apply text-3xl font-bold text-gray-900 mb-4;
+        }
+        .section-subtitle {
+            @apply text-lg text-gray-600 mb-8;
+        }
+        .content-section {
+            @apply p-4 md:p-8;
+        }
+        .prop-button {
+            @apply py-3 px-6 rounded-lg text-base font-semibold transition-all duration-300 ease-in-out;
+        }
+        .prop-button.active {
+            @apply bg-blue-600 text-white shadow-md;
+        }
+        .prop-button:not(.active) {
+            @apply bg-gray-200 text-gray-700 hover:bg-gray-300;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto max-w-7xl p-4">
+        
+        <header class="text-center my-8 md:my-12">
+            <h1 class="text-4xl md:text-5xl font-bold text-blue-600">Analisi Mercato Turistico</h1>
+            <p class="text-xl md:text-2xl text-gray-700 mt-2">Investimento Immobiliare: Ancona (Zona Stazione) - 2024</p>
+        </header>
+
+        <nav class="flex flex-col md:flex-row justify-center gap-2 md:gap-4 mb-8 md:mb-12 p-4 bg-white rounded-xl shadow-sm sticky top-4 z-10">
+            <button id="nav-dashboard" data-page="dashboard" class="nav-button active">Dashboard</button>
+            <button id="nav-offerta" data-page="offerta" class="nav-button">Analisi Offerta</button>
+            <button id="nav-domanda" data-page="domanda" class="nav-button">Profilo Domanda</button>
+            <button id="nav-strategia" data-page="strategia" class="nav-button">Strategia Investitore</button>
+        </nav>
+
+        <main>
+            
+            <section id="page-dashboard" class="content-section">
+                <p class="section-subtitle text-center max-w-3xl mx-auto">
+                    Una panoramica dei principali indicatori di performance (KPI) e trend per il mercato degli affitti brevi nell'area della stazione di Ancona. I dati sono stime basate sui trend del 2023-2024.
+                </p>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8">
+                    <div class="kpi-card">
+                        <h3 class="kpi-title">Occupazione Media (Est.)</h3>
+                        <p class="kpi-value">58%</p>
+                    </div>
+                    <div class="kpi-card">
+                        <h3 class="kpi-title">ADR (Prezzo Medio/Notte)</h3>
+                        <p class="kpi-value">€115</p>
+                    </div>
+                    <div class="kpi-card">
+                        <h3 class="kpi-title">Annunci Attivi (Est.)</h3>
+                        <p class="kpi-value">~950</p>
+                    </div>
+                    <div class="kpi-card">
+                        <h3 class="kpi-title">Mercato (Origine)</h3>
+                        <p class="kpi-value">70% <span class="text-base font-medium">ITA</span> / 30% <span class="text-base font-medium">EST</span></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="flex flex-col gap-8">
+                        <div>
+                            <h2 class="section-title text-center text-2xl">Stagionalità (Occupazione Stimata)</h2>
+                            <div class="chart-container">
+                                <canvas id="seasonalityChart"></canvas>
+                            </div>
+                        </div>
+                        <div>
+                            <h2 class="section-title text-center text-2xl">Flussi Turistici (Stime Città)</h2>
+                            <div class="chart-container">
+                                <canvas id="flussiChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h2 class="section-title text-2xl text-center">Date Chiave 2025 (Opportunità)</h2>
+                        <p class="text-gray-600 text-center mb-6">Periodi di alta domanda previsti per il prossimo anno. È fondamentale applicare strategie di prezzo dinamico.</p>
+                        <ul class="space-y-4">
+                            <li class="flex items-start p-3 bg-gray-50 rounded-lg">
+                                <span class="text-blue-600 font-bold w-24">1-4 Maggio</span>
+                                <span class="text-gray-700">Fiera di San Ciriaco (Patrono) e Ponte Festa Lavoratori</span>
+                            </li>
+                            <li class="flex items-start p-3 bg-gray-50 rounded-lg">
+                                <span class="text-blue-600 font-bold w-24">15 Giu - 15 Set</span>
+                                <span class="text-gray-700">Alta Stagione Traghetti (Grecia/Croazia). Picco 1-20 Agosto.</span>
+                            </li>
+                            <li class="flex items-start p-3 bg-gray-50 rounded-lg">
+                                <span class="text-blue-600 font-bold w-24">Date Variabili</span>
+                                <span class="text-gray-700">Eventi al PalaRossini, sessioni d'esame (Univpm), Ancona Jazz.</span>
+                            </li>
+                            <li class="flex items-start p-3 bg-gray-50 rounded-lg">
+                                <span class="text-blue-600 font-bold w-24">Ponti 2025</span>
+                                <span class="text-gray-700">Pasqua (20 Apr), 25 Aprile, 2 Giugno, 1 Novembre.</span>
+                            </li>
+                             <li class="flex items-start p-3 bg-gray-50 rounded-lg">
+                                <span class="text-blue-600 font-bold w-24">Dicembre</span>
+                                <span class="text-gray-700">Mercatini di Natale e Capodanno (8 Dic - 6 Gen).</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section id="page-offerta" class="content-section hidden">
+                <h2 class="section-title text-center">Analisi dell'Offerta e dei Competitor</h2>
+                <p class="section-subtitle text-center max-w-3xl mx-auto">
+                    La zona della stazione è un micro-mercato unico, dominato da strutture extra-alberghiere e hotel business. Comprendere i competitor è fondamentale per posizionarsi correttamente.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <div class="flex flex-col justify-center">
+                        <h3 class="text-2xl font-bold text-center mb-4">Mix Strutture Ricettive (Area Stazione)</h3>
+                        <div class="chart-container">
+                            <canvas id="tipologiaChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-2xl font-bold text-center mb-4">Punti di Forza e Debolezza Competitor</h3>
+                        <div class="grid grid-cols-2 gap-6">
+                            <div>
+                                <h4 class="text-lg font-semibold text-green-600 mb-2">Punti di Forza (Media)</h4>
+                                <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                    <li>Vicinanza a stazione e porto</li>
+                                    <li>Prezzi competitivi</li>
+                                    <li>Flessibilità (B&B/Affittacamere)</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="text-lg font-semibold text-red-600 mb-2">Punti di Debolezza (Media)</h4>
+                                <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                    <li>Strutture datate / arredi vecchi</li>
+                                    <li>Rumorosità (traffico, treni)</li>
+                                    <li>Percezione sicurezza notturna</li>
+                                    <li>Mancanza di automazione (check-in)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 class="text-2xl font-bold text-center mb-6">Performance Stimata per Tipologia</h3>
+                    <div class="flex justify-center gap-4 mb-6 flex-wrap">
+                        <button class="prop-button active" data-prop="bilocale">Bilocale</button>
+                        <button class="prop-button" data-prop="trilocale">Trilocale</button>
+                        <button class="prop-button" data-prop="attico">Quadrilocale / Attico</button>
+                    </div>
+                    <div class="bg-white p-8 rounded-xl shadow-lg max-w-3xl mx-auto">
+                        <div id="prop-display" class="text-center">
+                            
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <section id="page-domanda" class="content-section hidden">
+                <h2 class="section-title text-center">Profilo della Domanda Turistica</h2>
+                <p class="section-subtitle text-center max-w-3xl mx-auto">
+                    Chi sono i viaggiatori che scelgono l'area della stazione? Capire le loro motivazioni e abitudini è la chiave per definire target e servizi.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <div>
+                        <h3 class="text-2xl font-bold text-center mb-4">Motivazioni Principali del Soggiorno</h3>
+                         <div class="chart-container">
+                            <canvas id="motivazioniChart"></canvas>
+                        </div>
+                    </div>
+                     <div>
+                        <h3 class="text-2xl font-bold text-center mb-4">Canali di Prenotazione</h3>
+                         <div class="chart-container">
+                            <canvas id="canaliChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-2xl font-bold text-center mb-4">Trend Emergenti</h3>
+                        <ul class="list-disc list-inside space-y-3 text-gray-700">
+                            <li><strong>Smart Working:</strong> Richiesta crescente di soggiorni medio-brevi (3-10 notti) da lavoratori da remoto. Cercano Wi-Fi eccellente e postazione lavoro.</li>
+                            <li><strong>Turismo "di Transito" Qualificato:</strong> Turisti internazionali (Nord Europa) che spezzano il viaggio verso il Conero o i traghetti, con buona capacità di spesa per 1-2 notti.</li>
+                            <li><strong>Esperienze Locali:</strong> Anche per soggiorni brevi, c'è interesse per consigli su cibo locale (non turistico) e "angoli nascosti" della città.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow-md">
+                        <h3 class="text-2xl font-bold text-center mb-4">Criticità e Lodi (Recensioni Medie)</h3>
+                         <ul class="space-y-3">
+                            <li class="flex items-center">
+                                <span class="text-lg text-green-500 mr-3">✔</span>
+                                <span class="text-gray-700">Posizione (comodità treni/navi)</span>
+                            </li>
+                            <li class="flex items-center">
+                                <span class="text-lg text-green-500 mr-3">✔</span>
+                                <span class="text-gray-700">Flessibilità e facilità di check-in (se automatizzato)</span>
+                            </li>
+                             <li class="flex items-center">
+                                <span class="text-lg text-red-500 mr-3">✘</span>
+                                <span class="text-gray-700">Rumorosità (zona trafficata)</span>
+                            </li>
+                             <li class="flex items-center">
+                                <span class="text-lg text-red-500 mr-3">✘</span>
+                                <span class="text-gray-700">Arredamento datato o "trascurato"</span>
+                            </li>
+                             <li class="flex items-center">
+                                <span class="text-lg text-red-500 mr-3">✘</span>
+                                <span class="text-gray-700">Mancanza di servizi "business" (Wi-Fi lento, no scrivania)</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+            </section>
+
+            <section id="page-strategia" class="content-section hidden">
+                <h2 class="section-title text-center">Strategia d'Investimento e Piano d'Azione</h2>
+                <p class="section-subtitle text-center max-w-3xl mx-auto">
+                    In base all'analisi, questa non è una destinazione per famiglie al mare, ma un hub strategico. L'approccio deve essere mirato, tecnologico e focalizzato su nicchie specifiche.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                    <div class="kpi-card bg-blue-50">
+                        <h3 class="kpi-title text-blue-800">Target più Profittevole</h3>
+                        <p class="text-2xl font-bold text-blue-900 mt-2">Smart Worker & Viaggiatori Business/Transito</p>
+                        <p class="text-gray-700 mt-2">Coppie o singoli con soggiorni brevi (1-5 notti), alta sensibilità ai servizi (Wi-Fi, self check-in) e meno al "fascino" del quartiere.</p>
+                    </div>
+                     <div class="kpi-card bg-blue-50">
+                        <h3 class="kpi-title text-blue-800">Immobili Ideali</h3>
+                        <p class="text-2xl font-bold text-blue-900 mt-2">Bilocali & Trilocali</p>
+                        <p class="text-gray-700 mt-2">Spazi ottimizzati, anche non enormi, ma moderni, funzionali e tecnologicamente attrezzati. L'acquisto è un'opzione, ma il sub-affitto o la gestione (PM) permettono un ingresso più rapido e flessibile.</p>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-8 rounded-xl shadow-lg max-w-4xl mx-auto mb-8">
+                    <h3 class="text-2xl font-bold text-center mb-6">Punti Differenzianti per Emergere</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <span class="text-4xl">🔑</span>
+                            <h4 class="font-bold text-lg mt-2">100% Self Check-in</h4>
+                            <p class="text-sm text-gray-600">Essenziale per il target business/transito che arriva a orari flessibili. Elimina problemi di logistica.</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <span class="text-4xl">💻</span>
+                            <h4 class="font-bold text-lg mt-2">Business-Ready</h4>
+                            <p class="text-sm text-gray-600">Wi-Fi Fibra (non ADSL), scrivania ergonomica, macchina caffè Nespresso, ferro da stiro.</p>
+                        </div>
+                         <div class="p-4 bg-gray-50 rounded-lg">
+                            <span class="text-4xl">✨</span>
+                            <h4 class="font-bold text-lg mt-2">Design Moderno & Isolamento</h4>
+                            <p class="text-sm text-gray-600">Arredo nuovo (stile nordico/industriale) e infissi doppi. Combatte la debolezza n.1 (arredi vecchi e rumore).</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="max-w-4xl mx-auto">
+                    <h3 class="text-3xl font-bold text-center mb-6">Piano d'Azione Pratico (5 Mosse Chiave)</h3>
+                    <ol class="space-y-4">
+                        <li class="p-5 bg-white rounded-lg shadow-md border-l-4 border-blue-600">
+                            <h4 class="font-bold text-xl">1. Focus su Bilocali (Sub-affitto o Gestione)</h4>
+                            <p class="text-gray-700">Identifica bilocali da ristrutturare o già ristrutturati in affitto lungo termine (per sub-affittare) o proponi la gestione (PM) a proprietari di immobili "stanchi". È il taglio più richiesto e flessibile.</p>
+                        </li>
+                        <li class="p-5 bg-white rounded-lg shadow-md border-l-4 border-blue-600">
+                            <h4 class="font-bold text-xl">2. Branda l'Appartamento: "Ancona Smart Hub"</h4>
+                            <p class="text-gray-700">Posiziona l'immobile non come "casa vacanze" ma come "suite per lavoro e transito". Investi in un servizio fotografico professionale che evidenzi workstation, pulizia e modernità.</p>
+                        </li>
+                         <li class="p-5 bg-white rounded-lg shadow-md border-l-4 border-blue-600">
+                            <h4 class="font-bold text-xl">3. Domina le OTA con Canali Mirati</h4>
+                            <p class="text-gray-700">Utilizza <span class="font-semibold">Booking.com</span> per intercettare il flusso business/transito (impostando tariffe non rimborsabili e B2B) e <span class="font-semibold">Airbnb</span> per il target smart worker e soggiorni settimanali (con sconti dedicati).</p>
+                        </li>
+                         <li class="p-5 bg-white rounded-lg shadow-md border-l-4 border-blue-600">
+                            <h4 class="font-bold text-xl">4. Implementa Pricing Dinamico e Servizi Ancillari</h4>
+                            <p class="text-gray-700">Usa un channel manager (es. AvaiBook, Octorate) per gestire i prezzi. Prezzi base competitivi in bassa stagione, picchi (+150%) sulle "Date Chiave". Offri extra: transfer, deposito bagagli (convenzione bar).</p>
+                        </li>
+                         <li class="p-5 bg-white rounded-lg shadow-md border-l-4 border-blue-600">
+                            <h4 class="font-bold text-xl">5. Automatizza e Ottimizza</h4>
+                            <p class="text-gray-700">Integra da subito serrature smart (Nuki, Iseo) e un sistema di invio automatico documenti (es. Chekin). Automatizza la comunicazione con gli ospiti. L'efficienza operativa è il margine in questo tipo di mercato.</p>
+                        </li>
+                    </ol>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            const navButtons = document.querySelectorAll('.nav-button');
+            const contentPages = document.querySelectorAll('.content-section');
+            const propButtons = document.querySelectorAll('.prop-button');
+            const propDisplay = document.getElementById('prop-display');
+
+            const propertyData = {
+                bilocale: {
+                    adr: "€100 - €135",
+                    occupazione: "65-70%",
+                    desc: "La tipologia più richiesta. Ideale per singoli, coppie in transito e smart worker. Alta domanda, buona redditività se ben gestito.",
+                    icon: "👤/👥"
+                },
+                trilocale: {
+                    adr: "€130 - €170",
+                    occupazione: "55-60%",
+                    desc: "Interessante se può ospitare 2 coppie (es. 2 bagni) o piccoli gruppi di lavoro. Più difficile da riempire in bassa stagione.",
+                    icon: "👨‍👩‍👧‍👦"
+                },
+                attico: {
+                    adr: "€160 - €220",
+                    occupazione: "45-50%",
+                    desc: "Mercato di nicchia. Solo se l'immobile è di pregio (es. attico con terrazzo vista porto). Rischio sfitto elevato, ma ADR alto. Sconsigliato per iniziare.",
+                    icon: "⭐"
+                }
+            };
+
+            function updatePropertyDisplay(propType) {
+                const data = propertyData[propType];
+                propDisplay.innerHTML = `
+                    <span class="text-6xl mb-4 block">${data.icon}</span>
+                    <h4 class="text-2xl font-bold text-blue-600 mb-4">${propType.charAt(0).toUpperCase() + propType.slice(1)}</h4>
+                    <div class="grid grid-cols-2 gap-4 mb-4 text-left">
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <span class="text-sm font-medium text-gray-500">ADR Stimato</span>
+                            <p class="text-xl font-bold text-gray-900">${data.adr}</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <span class="text-sm font-medium text-gray-500">Occupazione Stimata</span>
+                            <p class="text-xl font-bold text-gray-900">${data.occupazione}</p>
+                        </div>
+                    </div>
+                    <p class="text-gray-700 text-base">${data.desc}</p>
+                `;
+            }
+            
+            navButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const page = button.dataset.page;
+                    
+                    navButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    
+                    contentPages.forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`page-${page}`).classList.remove('hidden');
+                    
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+            });
+
+            propButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const propType = button.dataset.prop;
+                    propButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    updatePropertyDisplay(propType);
+                });
+            });
+
+            updatePropertyDisplay('bilocale');
+            renderCharts();
+        });
+
+        function renderCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            };
+
+            new Chart(document.getElementById('seasonalityChart'), {
+                type: 'line',
+                data: {
+                    labels: ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+                    datasets: [{
+                        label: 'Occupazione Stimata (%)',
+                        data: [35, 30, 45, 55, 65, 75, 85, 88, 70, 50, 40, 45],
+                        borderColor: 'rgb(37, 99, 235)',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: chartOptions
+            });
+
+            new Chart(document.getElementById('flussiChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Arrivi (Stima)', 'Presenze (Stima)'],
+                    datasets: [{
+                        label: 'Flussi Turistici (Stima)',
+                        data: [450000, 1100000],
+                        backgroundColor: ['rgba(59, 130, 246, 0.7)', 'rgba(34, 197, 94, 0.7)'],
+                        borderColor: ['rgb(59, 130, 246)', 'rgb(34, 197, 94)'],
+                        borderWidth: 1
+                    }]
+                },
+                options: { ...chartOptions, plugins: { legend: { display: false } } }
+            });
+
+            new Chart(document.getElementById('tipologiaChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Affittacamere / B&B', 'Case Vacanza (Appartamenti)', 'Hotel (Business)', 'Altro'],
+                    datasets: [{
+                        label: 'Mix Offerta',
+                        data: [40, 35, 20, 5],
+                        backgroundColor: ['rgb(2, 132, 199)', 'rgb(14, 165, 233)', 'rgb(56, 189, 248)', 'rgb(125, 211, 252)'],
+                        hoverOffset: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+
+            new Chart(document.getElementById('motivazioniChart'), {
+                type: 'radar',
+                data: {
+                    labels: ['Transito (Porto/Treno)', 'Lavoro / Business', 'Turismo (Cultura/Città)', 'Università', 'Mare (Conero)', 'Eventi'],
+                    datasets: [{
+                        label: 'Driver Principali',
+                        data: [9, 8, 6, 5, 3, 4],
+                        fill: true,
+                        backgroundColor: 'rgba(37, 99, 235, 0.2)',
+                        borderColor: 'rgb(37, 99, 235)',
+                        pointBackgroundColor: 'rgb(37, 99, 235)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgb(37, 99, 235)'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { r: { beginAtZero: true, max: 10 } } }
+            });
+            
+            new Chart(document.getElementById('canaliChart'), {
+                type: 'pie',
+                data: {
+                    labels: ['Booking.com', 'Airbnb', 'Diretto / Altro'],
+                    datasets: [{
+                        label: 'Canali di Prenotazione',
+                        data: [55, 35, 10],
+                        backgroundColor: ['rgb(29, 78, 216)', 'rgb(37, 99, 235)', 'rgb(96, 165, 250)'],
+                        hoverOffset: 4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+    </script>
+</body>
+</html>
